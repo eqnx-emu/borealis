@@ -615,7 +615,7 @@ void Application::onControllerButtonPressed(enum ControllerButton button, bool r
     if (Application::blockInputsTokens != 0)
     {
         Logger::debug("button press blocked (tokens={})", Application::blockInputsTokens);
-        if (!muteSounds)
+        if (!muteSounds && !repeating)
             Application::getAudioPlayer()->play(Sound::SOUND_CLICK_ERROR);
         return;
     }
@@ -645,8 +645,10 @@ void Application::onControllerButtonPressed(enum ControllerButton button, bool r
             break;
     }
 
-    // Only play the error sound if no action applied
-    Application::getAudioPlayer()->play(SOUND_CLICK_ERROR);
+    // Only play the error sound if no action applied, and once per press:
+    // a held button repeats every BUTTON_REPEAT_DELAY
+    if (!repeating)
+        Application::getAudioPlayer()->play(SOUND_CLICK_ERROR);
 }
 
 void Application::onKeyboardPressed(BrlsKeyCombination key, bool repeating)

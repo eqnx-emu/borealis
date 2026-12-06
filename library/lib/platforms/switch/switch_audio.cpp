@@ -48,52 +48,73 @@ SwitchAudioPlayer::SwitchAudioPlayer()
     for (size_t sound = 0; sound < _SOUND_MAX; sound++)
         this->sounds[sound] = PLSR_PLAYER_INVALID_SOUND;
 
-    // Init pulsar player
-//    PLSR_RC rc = plsrPlayerInit();
-//    if (PLSR_RC_FAILED(rc))
-//    {
-//        Logger::error("Unable to init Pulsar player: {:#x}", rc);
-//        return;
-//    }
-//
-//    // Check if the program running is qlaunch
-//    char bfsarPath[29];
-//    u64 programId = 0;
-//    svcGetInfo(&programId, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0);
-//    if (programId != QLAUNCH_PID)
-//    {
-//        // Mount qlaunch ROMFS for the BFSAR
-//        Result result = romfsMountDataStorageFromProgram(QLAUNCH_PID, QLAUNCH_MOUNT_POINT);
-//        if (!R_SUCCEEDED(result))
-//        {
-//            Logger::error("Unable to mount qlaunch ROMFS: {:#x}", result);
-//
-//            plsrPlayerExit();
-//            return;
-//        }
-//
-//        sprintf(bfsarPath, "%s:%s", QLAUNCH_MOUNT_POINT, BFSAR_PATH);
-//    }
-//    else
-//        sprintf(bfsarPath, "%s:%s", ROMFS_MOUNT_POINT, BFSAR_PATH);
-//
-//    // Open qlaunch BFSAR
-//    rc = plsrBFSAROpen(bfsarPath, &this->qlaunchBfsar);
-//    if (PLSR_RC_FAILED(rc))
-//    {
-//        Logger::error("Unable to open qlaunch BFSAR: {:#x}", rc);
-//
-//        plsrPlayerExit();
-//        return;
-//    }
-//
-//    // Good to go~
-//    this->init = true;
+    // Check if the program running is qlaunch
+    char bfsarPath[29];
+    u64 programId = 0;
+    svcGetInfo(&programId, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0);
+    if (programId != QLAUNCH_PID)
+    {
+        // Mount qlaunch ROMFS for the BFSAR
+        Result result = romfsMountDataStorageFromProgram(QLAUNCH_PID, QLAUNCH_MOUNT_POINT);
+        if (!R_SUCCEEDED(result))
+        {
+            Logger::error("Unable to mount qlaunch ROMFS, sounds are off: {:#x}", result);
+            return;
+        }
+
+        sprintf(bfsarPath, "%s:%s", QLAUNCH_MOUNT_POINT, BFSAR_PATH);
+    }
+    else
+        sprintf(bfsarPath, "%s:%s", ROMFS_MOUNT_POINT, BFSAR_PATH);
+
+    // Open qlaunch BFSAR
+    PLSR_RC rc = plsrBFSAROpen(bfsarPath, &this->qlaunchBfsar);
+    if (PLSR_RC_FAILED(rc))
+    {
+        Logger::error("Unable to open qlaunch BFSAR, sounds are off: {:#x}", rc);
+        return;
+    }
+
+    this->init = true;
+    this->resume();
+}
+
+void SwitchAudioPlayer::resume()
+{
+    if (!this->init || this->active)
+        return;
+
+    PLSR_RC rc = plsrPlayerInit();
+    if (PLSR_RC_FAILED(rc))
+    {
+        Logger::error("Unable to init Pulsar player: {:#x}", rc);
+        return;
+    }
+
+    this->active = true;
+}
+
+void SwitchAudioPlayer::suspend()
+{
+    if (!this->active)
+        return;
+
+    // Sounds belong to the player instance: free them before it goes away,
+    // play() loads them again on demand
+    for (size_t sound = 0; sound < _SOUND_MAX; sound++)
+    {
+        if (this->sounds[sound] != PLSR_PLAYER_INVALID_SOUND)
+            plsrPlayerFree(this->sounds[sound]);
+        this->sounds[sound] = PLSR_PLAYER_INVALID_SOUND;
+    }
+
+    plsrPlayerExit();
+    this->active = false;
 }
 
 bool SwitchAudioPlayer::load(enum Sound sound)
 {
-    if (!this->init)
+    if (!this->active)
         return false;
 
     if (sound == SOUND_NONE)
@@ -122,46 +143,37 @@ bool SwitchAudioPlayer::load(enum Sound sound)
 
 bool SwitchAudioPlayer::play(enum Sound sound, float pitch)
 {
-    if (!this->init)
+    if (!this->active)
         return false;
 
     if (sound == SOUND_NONE)
         return true;
 
-//    // Load the sound if needed
-//    if (this->sounds[sound] == PLSR_PLAYER_INVALID_SOUND)
-//    {
-//        if (!this->load(sound))
-//            return false;
-//    }
-//
-//    // Play the sound
-//    plsrPlayerSetPitch(this->sounds[sound], pitch);
-//    PLSR_RC rc = plsrPlayerPlay(this->sounds[sound]);
-//    if (PLSR_RC_FAILED(rc))
-//    {
-//        Logger::error("Unable to play sound {}: {:#x}", sound, rc);
-//        return false;
-//    }
+    // Load the sound if needed
+    if (this->sounds[sound] == PLSR_PLAYER_INVALID_SOUND)
+    {
+        if (!this->load(sound))
+            return false;
+    }
+
+    // Play the sound
+    plsrPlayerSetPitch(this->sounds[sound], pitch);
+    PLSR_RC rc = plsrPlayerPlay(this->sounds[sound]);
+    if (PLSR_RC_FAILED(rc))
+    {
+        Logger::error("Unable to play sound {}: {:#x}", (int)sound, rc);
+        return false;
+    }
 
     return true;
 }
 
 SwitchAudioPlayer::~SwitchAudioPlayer()
 {
-    if (!this->init)
-        return;
+    this->suspend();
 
-    // Unload all sounds
-    for (size_t sound = 0; sound < _SOUND_MAX; sound++)
-    {
-        if (this->sounds[sound] != PLSR_PLAYER_INVALID_SOUND)
-            plsrPlayerFree(this->sounds[sound]);
-    }
-
-    // Close the archive and exit player
-    plsrBFSARClose(&this->qlaunchBfsar);
-    plsrPlayerExit();
+    if (this->init)
+        plsrBFSARClose(&this->qlaunchBfsar);
 }
 
 } // namespace brls
