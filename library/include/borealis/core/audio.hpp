@@ -63,6 +63,13 @@ class AudioPlayer
      * Returns a boolean indicating if the sound has been played or not.
      */
     virtual bool play(enum Sound sound, float pitch = 1) = 0;
+
+    /**
+     * Releases the audio device so the app can use it for something else.
+     * Nothing plays until resume() is called. Call both from the main thread.
+     */
+    virtual void suspend() {};
+    virtual void resume() {};
 };
 
 // An AudioPlayer that does nothing

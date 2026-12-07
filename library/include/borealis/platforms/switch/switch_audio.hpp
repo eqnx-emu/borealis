@@ -34,8 +34,14 @@ class SwitchAudioPlayer : public AudioPlayer
     bool load(enum Sound sound) override;
     bool play(enum Sound sound, float pitch) override;
 
+    // The audren service is one per process: free it while something else
+    // (a stream) renders audio, then take it back.
+    void suspend() override;
+    void resume() override;
+
   private:
-    bool init = false;
+    bool init   = false; // the qlaunch BFSAR is open
+    bool active = false; // the Pulsar player holds audren
 
     PLSR_BFSAR qlaunchBfsar;
 

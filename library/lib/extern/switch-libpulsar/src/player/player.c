@@ -63,6 +63,9 @@ PLSR_RC plsrPlayerInitEx(const PLSR_PlayerConfig* config) {
 
 	g_instance = (PLSR_Player*)malloc(sizeof(PLSR_Player));
 	if(g_instance == NULL) {
+		if(config->initRenderer) {
+			audrenExit();
+		}
 		return _LOCAL_RC_MAKE(Memory);
 	}
 
@@ -70,6 +73,9 @@ PLSR_RC plsrPlayerInitEx(const PLSR_PlayerConfig* config) {
 	if(PLSR_RC_FAILED(rc)) {
 		free(g_instance);
 		g_instance = NULL;
+		if(config->initRenderer) {
+			audrenExit();
+		}
 		return rc;
 	}
 
