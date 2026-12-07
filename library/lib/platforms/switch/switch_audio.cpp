@@ -72,6 +72,8 @@ SwitchAudioPlayer::SwitchAudioPlayer()
     if (PLSR_RC_FAILED(rc))
     {
         Logger::error("Unable to open qlaunch BFSAR, sounds are off: {:#x}", rc);
+        if (programId != QLAUNCH_PID)
+            romfsUnmount(QLAUNCH_MOUNT_POINT);
         return;
     }
 
