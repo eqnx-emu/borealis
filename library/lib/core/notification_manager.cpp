@@ -34,6 +34,13 @@ NotificationManager::NotificationManager()
 
 void NotificationManager::notify(const std::string& text)
 {
+    // With a bottom margin, the stack sits above it and grows up from the bottom edge.
+    if (float bottom = Application::getStyle().getMetric("brls/notification/bottom"); bottom > 0)
+    {
+        this->setHeight(Application::ORIGINAL_WINDOW_HEIGHT - bottom);
+        this->setJustifyContent(JustifyContent::FLEX_END);
+    }
+
     // Create the notification
     brls::Logger::debug("Showing notification \"{}\"", text);
 

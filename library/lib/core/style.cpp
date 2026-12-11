@@ -40,6 +40,7 @@ static StyleValues styleValues = {
     { "brls/notification/width", 280.0f },
     { "brls/notification/padding", 16.0f },
     { "brls/notification/slide", 40.0f },
+    { "brls/notification/bottom", 0.0f },
 
     // Highlight
     { "brls/highlight/stroke_width", 5.0f },
